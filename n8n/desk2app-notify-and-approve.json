@@ -1,0 +1,23 @@
+{
+  "name": "desk2app: notify + Face ID approval",
+  "nodes": [
+    { "parameters": {}, "id": "a1", "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [200, 300] },
+    { "parameters": { "method": "POST", "url": "https://desk2app.digeo.nl/v1/notifications", "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Authorization", "value": "=Bearer {{ $env.DESK2APP_API_KEY }}" } ] }, "sendBody": true, "specifyBody": "json", "jsonBody": "={\n  \"title\": \"New order #1043\",\n  \"body\": \"Acme BV · €1,280\"\n}", "options": {} }, "id": "a2", "name": "Send notification", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [420, 200] },
+    { "parameters": { "method": "POST", "url": "https://desk2app.digeo.nl/v1/approvals", "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Authorization", "value": "=Bearer {{ $env.DESK2APP_API_KEY }}" } ] }, "sendBody": true, "specifyBody": "json", "jsonBody": "={\n  \"title\": \"Send quote to Acme BV?\",\n  \"body\": \"€1,280 excl. VAT\",\n  \"actions\": [ { \"id\": \"approve\", \"label\": \"Send\" }, { \"id\": \"reject\", \"label\": \"Cancel\", \"destructive\": true } ]\n}", "options": {} }, "id": "a3", "name": "Request approval", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [420, 420] },
+    { "parameters": { "amount": 30, "unit": "seconds" }, "id": "a4", "name": "Wait 30s", "type": "n8n-nodes-base.wait", "typeVersion": 1, "position": [640, 420], "webhookId": "d2a-wait" },
+    { "parameters": { "url": "=https://desk2app.digeo.nl/v1/approvals/{{ $('Request approval').item.json.id }}", "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Authorization", "value": "=Bearer {{ $env.DESK2APP_API_KEY }}" } ] }, "options": {} }, "id": "a5", "name": "Check decision", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [860, 420] },
+    { "parameters": { "conditions": { "string": [ { "value1": "={{ $json.status }}", "value2": "pending" } ] } }, "id": "a6", "name": "Still pending?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [1080, 420] },
+    { "parameters": { "conditions": { "string": [ { "value1": "={{ $json.decision }}", "value2": "approve" } ] } }, "id": "a7", "name": "Approved?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [1300, 520] },
+    { "parameters": {}, "id": "a8", "name": "Do the approved action here", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [1520, 440] },
+    { "parameters": {}, "id": "a9", "name": "Rejected or expired", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [1520, 620] }
+  ],
+  "connections": {
+    "Start": { "main": [ [ { "node": "Send notification", "type": "main", "index": 0 }, { "node": "Request approval", "type": "main", "index": 0 } ] ] },
+    "Request approval": { "main": [ [ { "node": "Wait 30s", "type": "main", "index": 0 } ] ] },
+    "Wait 30s": { "main": [ [ { "node": "Check decision", "type": "main", "index": 0 } ] ] },
+    "Check decision": { "main": [ [ { "node": "Still pending?", "type": "main", "index": 0 } ] ] },
+    "Still pending?": { "main": [ [ { "node": "Wait 30s", "type": "main", "index": 0 } ], [ { "node": "Approved?", "type": "main", "index": 0 } ] ] },
+    "Approved?": { "main": [ [ { "node": "Do the approved action here", "type": "main", "index": 0 } ], [ { "node": "Rejected or expired", "type": "main", "index": 0 } ] ] }
+  },
+  "settings": {}
+}
